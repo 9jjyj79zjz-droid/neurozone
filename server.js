@@ -198,7 +198,16 @@ app.post("/api/ai/chat", attachUser, async (req, res, next) => {
   try {
     const text = String(req.body.message || "").trim();
     if (!text || text.length > 4000) return res.status(400).json({ error: "Сообщение должно содержать от 1 до 4000 символов." });
-    const answer = await askModel([{ role: "user", content: text }], "Ты NEUROZONE, полезный русскоязычный AI-помощник. Отвечай ясно, конкретно и честно. Если не знаешь, скажи об этом.");
+    let conversation = [];
+    if (req.user && pool) {
+      const previous = await pool.query(
+        "SELECT role,content FROM messages WHERE user_id=$1 ORDER BY id DESC LIMIT 20",
+        [req.user.id]
+      );
+      conversation = previous.rows.reverse().map(row => ({ role: row.role, content: row.content }));
+    }
+    conversation.push({ role: "user", content: text });
+    const answer = await askModel(conversation, "Ты NEUROZONE, полезный русскоязычный AI-помощник. Учитывай контекст предыдущих сообщений диалога. Отвечай ясно, конкретно и честно. Если не знаешь, скажи об этом.");
     if (req.user && pool) {
       await pool.query("INSERT INTO messages(user_id,role,content) VALUES($1,'user',$2),($1,'assistant',$3)", [req.user.id, text, answer]);
     }
