@@ -70,7 +70,7 @@ function requireDb(req, res, next) {
 }
 
 async function currentUser(req) {
-  const match = (req.headers.cookie || "").match(/(?:^|;\\s*)nz_session=([^;]+)/);
+  const match = (req.headers.cookie || "").match(/(?:^|;\s*)nz_session=([^;]+)/);
   if (!match || !pool) return null;
   const token = decodeURIComponent(match[1]);
   const result = await pool.query(
@@ -117,7 +117,7 @@ app.post("/api/auth/register", requireDb, async (req, res, next) => {
   try {
     const email = String(req.body.email || "").trim().toLowerCase();
     const password = String(req.body.password || "");
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return res.status(400).json({ error: "Проверь адрес электронной почты." });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: "Проверь адрес электронной почты." });
     if (password.length < 10) return res.status(400).json({ error: "Пароль должен содержать минимум 10 символов." });
     const passwordHash = hashPassword(password);
     const result = await pool.query(
@@ -146,7 +146,7 @@ app.post("/api/auth/login", requireDb, async (req, res, next) => {
 
 app.post("/api/auth/logout", requireDb, async (req, res, next) => {
   try {
-    const match = (req.headers.cookie || "").match(/(?:^|;\\s*)nz_session=([^;]+)/);
+    const match = (req.headers.cookie || "").match(/(?:^|;\s*)nz_session=([^;]+)/);
     if (match) await pool.query("DELETE FROM sessions WHERE token_hash=$1", [sha256(decodeURIComponent(match[1]))]);
     res.clearCookie("nz_session", { ...cookieOptions, maxAge: undefined });
     res.json({ ok: true });
@@ -221,13 +221,13 @@ app.post("/api/ai/tool", async (req, res, next) => {
     };
     const prompt = prompts[mode];
     if (!prompt) return res.status(400).json({ error: "Неизвестный режим обработки." });
-    const answer = await askModel([{ role: "user", content: input + (extra ? "\\n\\nРежим: " + extra : "") }], prompt);
+    const answer = await askModel([{ role: "user", content: input + (extra ? "\n\nРежим: " + extra : "") }], prompt);
     res.json({ answer });
   } catch (error) { next(error); }
 });
 
 app.use(express.static(path.join(__dirname, "public")));
-app.get("*", (req, res, next) => {
+app.use((req, res, next) => {
   if (req.path.startsWith("/api/")) return res.status(404).json({ error: "API endpoint не найден." });
   res.sendFile(path.join(__dirname, "public", "index.html"), error => { if (error) next(error); });
 });
